@@ -172,6 +172,8 @@ function Customer({ guest, served, thanks, reduced }) {
 }
 
 function Hands({ step, served, reduced }) {
+  const narrow = useThree(({ size }) => size.width < size.height)
+  const restingX = narrow ? .40 : .60
   const rig = useRef()
   const progress = useRef(1)
   useLayoutEffect(() => { progress.current = step === 0 && served === 0 ? 1 : 0 }, [step, served])
@@ -187,11 +189,11 @@ function Hands({ step, served, reduced }) {
     progress.current = Math.min(1, progress.current + delta * 1.65)
     const reach = reduced ? 0 : Math.sin(progress.current * Math.PI)
     const x = [-.1, -.72, .74, .05][step]
-    rig.current.position.set(.6 + (x - .6) * reach, 1.36 + reach * .1, 2.40 - reach * (step === 3 ? 1.8 : 1.18))
+    rig.current.position.set(restingX + (x - restingX) * reach, 1.36 + reach * .1, 2.40 - reach * (step === 3 ? 1.8 : 1.18))
     rig.current.rotation.x = -reach * .42
   })
   return <>
-    <group position={[-.64, 1.35, 2.42]} rotation={[.13, -.2, -.17]}><primitive object={left} /></group>
+    <group position={[-restingX, 1.35, 2.42]} rotation={[.13, -.2, -.17]}><primitive object={left} /></group>
     <group ref={rig}><primitive object={gloves} /></group>
   </>
 }
