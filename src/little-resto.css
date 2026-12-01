@@ -136,3 +136,5 @@
 }
 .rice-toppings button span { display: block; font-size: 1.35rem; }
 .rice-toppings button.rice-topping-hint { background: #fff0a9; outline: 3px solid #dd9b3c; }
+.rice-order-items { display: flex; gap: .45em; margin-top: 3px; font-size: 1.12rem; }
+.rice-toppings button:disabled { opacity: .58; cursor: default; }

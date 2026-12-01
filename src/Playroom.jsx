@@ -2,7 +2,7 @@ import { BlueyArt } from './Bluey'
 import { ToyArt } from './ToyArt'
 
 const toys = [
-  ['little-resto', 'Little Rice Stall', '🍚', '#ffe7cf', '#f2c5a6'],
+  ['little-resto', 'Little Rice Restaurant', '🍚', '#ffe7cf', '#f2c5a6'],
   ['royal-poop', 'Royal Poop Battle', '💩', '#f4e5fc', '#e6cef3'],
   ['shapes', 'Shapes', '🔷', '#e1f3f0', '#c9e8e1'],
   ['patterns', 'Patterns', '🌟', '#fff0d8', '#f6e0b9'],

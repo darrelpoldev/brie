@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import RestoScene, { RestoSceneBoundary } from './RestoScene'
 import './little-resto.css'
 
@@ -16,25 +16,55 @@ const customers = [
   { name: 'Pip', outfit: '#759cc4', hair: '#a45b38', skin: '#eab58a' },
   { name: 'Olive', outfit: '#d58974', hair: '#4e2b25', skin: '#ae754c' },
   { name: 'Kit', outfit: '#c3a267', hair: '#544131', skin: '#db9f70' },
-].map((customer, index) => ({ ...customer, topping: toppings[index] }))
+].map((customer, index) => ({ ...customer, order: [index, ...({ 3: [1], 4: [0] }[index] ?? [])] }))
 
-const actions = [
-  { icon: '🍚', label: 'Scoop rice' },
-  { icon: '🥣', label: 'Add topping' },
-  { icon: '🔔', label: 'Serve bowl' },
-  { icon: '🪙', label: 'Collect coin' },
-]
+const initial = { tables: [0, 1, 2], next: 3, served: 0, table: null, phase: 'order', selected: [], hint: '', move: null }
+
+function restaurant(state, { type, value }) {
+  if (type === 'reset') return initial
+  const guest = customers[state.tables[state.table]]
+  const advance = (phase, hand, target) => ({ ...state, phase, hint: '', move: { hand, target } })
+  switch (state.phase) {
+    case 'order':
+      if (type !== 'table' || state.tables[value] == null) return state
+      return { ...advance('bowl', 'left', 'order'), table: value }
+    case 'bowl':
+      return type === 'bowl' ? advance('rice', 'left', 'bowl') : state
+    case 'rice':
+      return type === 'rice' ? advance('topping', 'right', 'rice') : state
+    case 'topping': {
+      if (type !== 'topping') return state
+      if (!guest.order.includes(value) || state.selected.includes(value)) {
+        return { ...state, hint: 'Match the toppings on the ticket.' }
+      }
+      const selected = [...state.selected, value]
+      return { ...advance(selected.length === guest.order.length ? 'deliver' : 'topping', 'right', value), selected }
+    }
+    case 'deliver':
+      if (type !== 'table' || state.tables[value] == null) return state
+      if (value !== state.table) return { ...state, hint: 'Bring it to table ' + (state.table + 1) + '.' }
+      return advance('coin', 'left', 'serve')
+    case 'coin':
+      if (type !== 'coin') return state
+      return {
+        ...advance('order', 'right', 'coin'), table: null, selected: [], served: state.served + 1,
+        tables: state.tables.map((guestId, index) => index === state.table ? customers[state.next] ? state.next : null : guestId),
+        next: state.next + 1,
+      }
+    default:
+      return state
+  }
+}
 
 export default function LittleResto({ onBack }) {
-  const [served, setServed] = useState(0)
-  const [step, setStep] = useState(0)
+  const [game, dispatch] = useReducer(restaurant, initial)
   const [started, setStarted] = useState(false)
   const [muted, setMuted] = useState(false)
-  const [hint, setHint] = useState(false)
   const audio = useRef(null)
-  const guest = customers[served % customers.length]
+  const { served, table, phase, selected, hint, move } = game
+  const guests = game.tables.map(id => customers[id] ?? null)
+  const guest = guests[table]
   const finished = served === customers.length
-  const action = actions[step]
 
   useEffect(() => () => { audio.current?.close() }, [])
 
@@ -64,26 +94,15 @@ export default function LittleResto({ onBack }) {
     }
   }
 
-  function act(topping) {
+  function act(type, value) {
     if (!started || finished) return
-    if (step === 1 && topping !== guest.topping) {
-      setHint(true)
-      return
-    }
-    setHint(false)
-    sound(step)
-    if (step === 3) {
-      setServed(served + 1)
-      setStep(0)
-    } else {
-      setStep(step + 1)
-    }
+    const next = restaurant(game, { type, value })
+    if (next.move !== move) sound(type === 'coin' ? 3 : type === 'table' ? 2 : type === 'topping' ? 1 : 0)
+    dispatch({ type, value })
   }
 
   function reset() {
-    setServed(0)
-    setStep(0)
-    setHint(false)
+    dispatch({ type: 'reset' })
     setStarted(true)
   }
 
@@ -92,7 +111,7 @@ export default function LittleResto({ onBack }) {
   return <main className="rice-stall">
     <div className="rice-stage">
       <RestoSceneBoundary fallback={<div className="rice-fallback" aria-hidden="true">🍚</div>}>
-        <RestoScene guest={guest} step={step} served={served} playing={playing} toppings={toppings} onAction={act} />
+        <RestoScene guests={guests} table={table} phase={phase} selected={selected} move={move} playing={playing} toppings={toppings} onAction={act} />
       </RestoSceneBoundary>
       <div className="rice-vignette" aria-hidden="true" />
       <header className="rice-hud">
@@ -105,23 +124,35 @@ export default function LittleResto({ onBack }) {
 
       {playing ? <>
         <section className="rice-ticket" aria-live="polite">
-          <span aria-hidden="true">{step === 3 ? '🪙' : guest.topping.icon}</span>
-          <div><small>{guest.name}</small><strong>{step === 3 ? 'Thank you, chef!' : hint ? 'Let’s find ' + guest.topping.name.toLowerCase() + '!' : guest.topping.name + ' rice, please!'}</strong></div>
+          <div>
+            <small>{guest ? guest.name + ' · Table ' + (table + 1) : 'Dining room'}</small>
+            <strong>{hint || ({ order: 'Who’s ready to order?', bowl: 'Pick up a bowl', rice: 'Scoop the rice', topping: 'Match the order', deliver: 'Serve the right table', coin: 'Collect your coin' })[phase]}</strong>
+            {guest && <span className="rice-order-items">🍚 {guest.order.map(index =>
+              <span key={index} aria-label={toppings[index].name}>{toppings[index].icon}{selected.includes(index) && ' ✓'}</span>)}</span>}
+          </div>
         </section>
-        {step === 1 ? <div className="rice-toppings" aria-label="Choose a topping">
-          {toppings.map(topping => <button key={topping.name} type="button"
-            className={hint && topping === guest.topping ? 'rice-topping-hint' : undefined}
-            onClick={() => act(topping)}>
+        {(phase === 'order' || phase === 'deliver') && <div className="rice-toppings" aria-label="Choose a table">
+          {guests.map((customer, index) => customer && <button type="button" key={index}
+            onClick={() => act('table', index)}>
+            <span aria-hidden="true">🍽️</span>Table {index + 1} · {customer.name}
+          </button>)}
+        </div>}
+        {phase === 'topping' && <div className="rice-toppings" aria-label="Choose toppings">
+          {toppings.map((topping, index) => <button key={topping.name} type="button"
+            className={hint && guest.order.includes(index) && !selected.includes(index) ? 'rice-topping-hint' : undefined}
+            disabled={selected.includes(index)} onClick={() => act('topping', index)}>
             <span aria-hidden="true">{topping.icon}</span>{topping.name}
           </button>)}
-        </div> : <button type="button" className="rice-action" onClick={() => act()}>
-          <span aria-hidden="true">{action.icon}</span>{action.label}
+        </div>}
+        {['bowl', 'rice', 'coin'].includes(phase) && <button type="button" className="rice-action" onClick={() => act(phase)}>
+          <span aria-hidden="true">{({ bowl: '🥣', rice: '🍚', coin: '🪙' })[phase]}</span>
+          {({ bowl: 'Pick up bowl', rice: 'Scoop rice', coin: 'Collect coin' })[phase]}
         </button>}
       </> : <section className="rice-card">
         <span className="rice-card-art" aria-hidden="true">{finished ? '🪙' : '🍚'}</span>
-        <h1>{finished ? 'Nice work, chef!' : 'Little Rice Stall'}</h1>
-        <p>{finished ? 'You served ' + served + ' bowls and earned ' + served + ' coins.' : 'Scoop, top, and sell rice from your own little stall.'}</p>
-        <button type="button" onClick={reset}>{finished ? 'Play again' : 'Open the stall'}</button>
+        <h1>{finished ? 'Nice work, chef!' : 'Little Rice Restaurant'}</h1>
+        <p>{finished ? 'You served ' + served + ' bowls and earned ' + served + ' coins.' : 'Take orders, cook rice bowls, and serve your tables.'}</p>
+        <button type="button" onClick={reset}>{finished ? 'Play again' : 'Open the restaurant'}</button>
       </section>}
     </div>
   </main>

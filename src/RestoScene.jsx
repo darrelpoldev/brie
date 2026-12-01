@@ -89,7 +89,8 @@ function grains(g, x, y, z, size = 1) {
   }
 }
 
-const targets = [[-.87, 1.1, 1.19], null, [0, 1.08, .67], [.46, 1.08, .83]]
+const targets = { rice: [-.87, 1.1, 1.19], bowl: [.84, 1.1, 1.13], coin: [.46, 1.08, .83] }
+const tableXs = [-1.72, 0, 1.72]
 const toppingSlots = [-1.13, -.70, -.27, .65, 1.08]
 
 function toppingPiece(group, topping, x, y, z, size) {
@@ -106,11 +107,12 @@ function toppingPiece(group, topping, x, y, z, size) {
   }
 }
 
-function Props({ guest, step, playing, toppings, onAction }) {
+function Props({ table, phase, selected, playing, toppings, onAction }) {
   const stationary = useMemo(() => {
     const g = new THREE.Group()
     bowl(g, '#d98051', -.87, 1.21, 1.19, 1.24)
     grains(g, -.87, 1.38, 1.19, 1.24)
+    for (const y of [1.12, 1.19, 1.26]) bowl(g, cream, .84, y, 1.13, .72)
     toppings.forEach((topping, index) => {
       const x = toppingSlots[index]
       bowl(g, index % 2 ? '#ba795c' : mint, x, 1.14, .26, .56)
@@ -129,34 +131,38 @@ function Props({ guest, step, playing, toppings, onAction }) {
   const meal = useMemo(() => {
     const g = new THREE.Group()
     bowl(g, '#7f9fc1', 0, .16, 0, 1.10)
-    if (step > 0) grains(g, 0, .31, 0)
-    if (step > 1) {
-      for (let i = 0; i < 10; i++) {
+    if (['topping', 'deliver', 'coin'].includes(phase)) grains(g, 0, .31, 0)
+    selected.forEach((index, slot) => {
+      for (let i = 0; i < 8; i++) {
         const angle = i * 2.4
-        const r = Math.sqrt(i / 10) * .205
-        toppingPiece(g, guest.topping, Math.cos(angle) * r, .43 - r * .15, Math.sin(angle) * r, .043)
+        const r = Math.sqrt(i / 8) * .1
+        toppingPiece(g, toppings[index], (slot ? .10 : -.10) + Math.cos(angle) * r,
+          .43 - r * .15, Math.sin(angle) * r, .043)
       }
-    }
+    })
     return shadows(g)
-  }, [guest, step])
+  }, [phase, selected, toppings])
 
   const plate = useRef()
   const ring = useRef()
-  const target = targets[step]
+  const target = targets[phase]
   useFrame(({ clock }, delta) => {
-    plate.current.position.z = THREE.MathUtils.damp(plate.current.position.z, step === 3 ? -.13 : .67, 7, delta)
+    const delivered = phase === 'coin'
+    const at = delivered ? [tableXs[table], .66, -1.90] : [0, 1.05, .67]
+    const position = plate.current.position
+    position.set(...at.map((coordinate, i) => THREE.MathUtils.damp(position.getComponent(i), coordinate, 6, delta)))
     if (ring.current) ring.current.material.opacity = .57 + .22 * Math.sin(clock.elapsedTime * 5)
   })
 
   return <>
     <primitive object={stationary} />
-    <group ref={plate} position={[0, 1.05, .67]}><primitive object={meal} /></group>
-    {step === 3 && <mesh position={[.46, 1.145, .83]} rotation={[Math.PI / 2, 0, .12]} castShadow>
+    <group ref={plate} visible={phase !== 'order' && phase !== 'bowl'} position={[0, 1.05, .67]}><primitive object={meal} /></group>
+    {phase === 'coin' && <mesh position={[.46, 1.145, .83]} rotation={[Math.PI / 2, 0, .12]} castShadow>
       <cylinderGeometry args={[.135, .135, .039, 28]} /><meshStandardMaterial color="#e5ac38" metalness={.28} roughness={.4} />
     </mesh>}
-    {playing && step === 1 && toppings.map((topping, index) =>
-      <group key={topping.name} position={[toppingSlots[index], 1.1, .26]}
-        onClick={event => { event.stopPropagation(); onAction(topping) }}>
+    {playing && phase === 'topping' && toppings.map((topping, index) =>
+      <group key={topping.name} visible={!selected.includes(index)} position={[toppingSlots[index], 1.1, .26]}
+        onClick={event => { event.stopPropagation(); if (!selected.includes(index)) onAction('topping', index) }}>
         <mesh position={[0, .01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[.197, .213, 32]} />
           <meshBasicMaterial color="#fff1a4" transparent opacity={.68} depthWrite={false} />
@@ -166,48 +172,51 @@ function Props({ guest, step, playing, toppings, onAction }) {
         </mesh>
       </group>
     )}
-    {playing && target && <group position={target} onClick={event => { event.stopPropagation(); onAction() }}>
+    {playing && target && <group position={target} onClick={event => { event.stopPropagation(); onAction(phase) }}>
       <mesh ref={ring} position={[0, .015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={step < 2 ? [.49, .54, 44] : [.37, .42, 44]} />
+        <ringGeometry args={phase === 'rice' ? [.49, .54, 44] : [.37, .42, 44]} />
         <meshBasicMaterial color="#fff1a4" transparent depthWrite={false} />
       </mesh>
       <mesh position={[0, .22, 0]}>
-        <boxGeometry args={[step < 2 ? .96 : .72, .53, .7]} />
+        <boxGeometry args={[phase === 'rice' ? .96 : .72, .53, .7]} />
         <meshBasicMaterial visible={false} />
       </mesh>
     </group>}
   </>
 }
 
-function Customer({ guest, served, thanks, reduced }) {
-  const face = useMemo(() => {
-    const model = characterModel(guest.name, { dress: guest.outfit, skin: guest.skin, hair: guest.hair, style: served === 1 ? 'bun' : 'short' })
+function DiningTable({ index, guest, thanks, active, reduced, onTable }) {
+  const table = useMemo(() => {
+    const model = new THREE.Group()
+    drum(model, walnut, [0, .31, .38], [.085, .58, .085])
+    drum(model, '#c78e60', [0, .61, .38], [.62, .12, .48])
+    wood(model, mint, [0, .681, .44], [.44, .025, .29], .014)
+    wood(model, '#b8795e', [0, .52, -.32], [.63, .82, .12])
     return shadows(model)
-  }, [guest, served])
+  }, [])
+  const person = useMemo(() => guest && shadows(characterModel(guest.name, {
+    dress: guest.outfit, skin: guest.skin, hair: guest.hair, style: index === 1 ? 'bun' : 'short',
+  })), [guest, index])
   const actor = useRef()
-  const start = useRef(0)
-  useFrame(({ clock }, delta) => {
-    if (start.current < 0) start.current = clock.elapsedTime
-    const age = clock.elapsedTime - start.current
-    const actorMesh = actor.current
-    actorMesh.position.x = THREE.MathUtils.damp(actorMesh.position.x, 0, 5, delta)
-    actorMesh.position.y = reduced ? 0 : (thanks ? Math.abs(Math.sin(age * 13)) * Math.max(0, .22 - age * .17) : Math.sin(age * 2.8) * .017)
-    actorMesh.rotation.y = reduced ? 0 : Math.sin(age * 1.2) * .065
+  useFrame(({ clock }) => {
+    actor.current.rotation.z = reduced ? 0 : Math.sin(clock.elapsedTime * (thanks ? 7 : 2) + index) * (thanks ? .12 : .025)
   })
-  useLayoutEffect(() => {
-    actor.current.position.x = served && !reduced ? (served % 2 ? -1.7 : 1.7) : 0
-  }, [served, reduced])
-  useLayoutEffect(() => { start.current = -1 }, [thanks, served])
-  return <group ref={actor} position={[0, 0, -.93]} scale={1.62}><primitive object={face} /></group>
+  return <group position={[tableXs[index], 0, -2.28]} onClick={active ? event => { event.stopPropagation(); onTable(index) } : undefined}>
+    <primitive object={table} />
+    <group ref={actor} position={[0, .26, 0]} scale={1.22}>{person && <primitive object={person} />}</group>
+    {active && <mesh position={[0, 1.12, .12]}>
+      <boxGeometry args={[1.35, 1.9, 1.12]} /><meshBasicMaterial visible={false} />
+    </mesh>}
+  </group>
 }
 
-function Hands({ step, served, toppingIndex, reduced }) {
+function Hands({ move, table, reduced }) {
   const narrow = useThree(({ size }) => size.width < size.height)
   const restingX = narrow ? .40 : .60
   const rig = useRef()
   const support = useRef()
   const progress = useRef(1)
-  useLayoutEffect(() => { progress.current = step === 0 && served === 0 ? 1 : 0 }, [step, served])
+  useLayoutEffect(() => { progress.current = move ? 0 : 1 }, [move])
   const gloves = useMemo(() => {
     const model = new THREE.Group()
     wood(model, mint, [0, -.16, .28], [.23, .22, .57], .09)
@@ -224,21 +233,24 @@ function Hands({ step, served, toppingIndex, reduced }) {
   }, [])
   useFrame((_, delta) => {
     progress.current = Math.min(1, progress.current + delta * 1.65)
-    const reach = reduced ? 0 : Math.sin(progress.current * Math.PI)
-    const rightX = [.54, -.8, toppingSlots[toppingIndex], .29][step]
-    const leftX = [-.43, -.27, -.25, -.29][step]
-    rig.current.position.set(restingX + (rightX - restingX) * reach,
-      1.36 + reach * .1, 2.40 - reach * [1.25, 1.22, 1.93, 1.79][step])
-    rig.current.rotation.set(-reach * .42, 0, reach * .15)
-    support.current.position.set(-restingX + (leftX + restingX) * reach,
-      1.35 + reach * .08, 2.42 - reach * (step === 3 ? 1.81 : 1.21))
-    support.current.rotation.set(.13 - .49 * reach, -.2, -.17 - .30 * reach)
+    const motion = reduced ? 0 : Math.sin(progress.current * Math.PI)
+    const right = move?.hand === 'right' ? motion : 0
+    const left = move?.hand === 'left' ? motion : 0
+    const target = move?.target
+    const rightX = target === 'rice' ? -.8 : toppingSlots[target] ?? .46
+    const leftX = target === 'bowl' ? .83 : target === 'serve' ? tableXs[table] * .47 : -.47
+    rig.current.position.set(restingX + (rightX - restingX) * right,
+      1.36 + right * .10, 2.40 - right * (typeof target === 'number' ? 1.93 : 1.24))
+    rig.current.rotation.set(-right * .42, 0, right * .15)
+    support.current.position.set(-restingX + (leftX + restingX) * left,
+      1.35 + left * .08, 2.42 - left * (target === 'serve' ? 1.75 : 1.25))
+    support.current.rotation.set(.13 - .49 * left, -.2, -.17 - .30 * left)
   })
   return <>
     <group ref={support}><primitive object={left} /></group>
     <group ref={rig}>
       <primitive object={gloves} />
-      {step === 1 && <primitive object={scoop} />}
+      {move?.target === 'rice' && <primitive object={scoop} />}
     </group>
   </>
 }
@@ -264,7 +276,7 @@ export class RestoSceneBoundary extends Component {
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-export default function RestoScene({ guest, step, served, playing, toppings, onAction }) {
+export default function RestoScene({ guests, table, phase, selected, move, playing, toppings, onAction }) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   return <div className="rice-scene" aria-hidden="true">
     <Canvas shadows dpr={[1, 1.45]} camera={{ fov: 53, near: .05, far: 40 }}
@@ -276,9 +288,12 @@ export default function RestoScene({ guest, step, served, playing, toppings, onA
         shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.025} />
       <EyeLevel reduced={reduced} />
       <Stall />
-      <Customer guest={guest} served={served} thanks={step === 3} reduced={reduced} />
-      <Props guest={guest} step={step} playing={playing} toppings={toppings} onAction={onAction} />
-      <Hands step={step} served={served} toppingIndex={toppings.indexOf(guest.topping)} reduced={reduced} />
+      {guests.map((guest, index) => <DiningTable key={index} index={index} guest={guest}
+        thanks={phase === 'coin' && table === index} reduced={reduced}
+        active={playing && !!guest && (phase === 'order' || phase === 'deliver')}
+        onTable={index => onAction('table', index)} />)}
+      <Props table={table} phase={phase} selected={selected} playing={playing} toppings={toppings} onAction={onAction} />
+      <Hands move={move} table={table} reduced={reduced} />
     </Canvas>
   </div>
 }
