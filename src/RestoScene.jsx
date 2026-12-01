@@ -1,193 +1,213 @@
-import { Component, useMemo, useRef } from 'react'
+import { Component, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { ball, characterModel, drum } from './toyModels'
 
-const xAt = column => (column - 3) * 2
-const mint = '#4c9380'
-const salmon = '#cc7155'
-const cream = '#fff2d7'
-const wood = '#a9694e'
-const vegetables = ['#d94b38', '#f48c38', '#f2c146']
-const cabinetMaterials = new Map()
-const cabinetShapes = new Map()
+const cream = '#fff0cd'
+const mint = '#54866a'
+const terracotta = '#c86f49'
+const walnut = '#844d35'
+const shapes = new Map()
+const paints = new Map()
 
-function block(group, color, position, dimensions, rotation = [0, 0, 0]) {
-  const key = dimensions.join(',')
-  if (!cabinetShapes.has(key)) {
-    const radius = Math.min(.09, ...dimensions.map(size => size * .22))
-    cabinetShapes.set(key, new RoundedBoxGeometry(...dimensions, 2, radius))
-  }
-  if (!cabinetMaterials.has(color)) {
-    cabinetMaterials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .72 }))
-  }
-  const piece = new THREE.Mesh(cabinetShapes.get(key), cabinetMaterials.get(color))
-  piece.position.set(...position)
-  piece.rotation.set(...rotation)
-  group.add(piece)
+function wood(group, color, position, size, radius = .05) {
+  const key = [...size, radius].join(',')
+  if (!shapes.has(key)) shapes.set(key, new RoundedBoxGeometry(...size, 2, radius))
+  if (!paints.has(color)) paints.set(color, new THREE.MeshStandardMaterial({ color, roughness: .78 }))
+  const mesh = new THREE.Mesh(shapes.get(key), paints.get(color))
+  mesh.position.set(...position)
+  group.add(mesh)
+  return mesh
 }
 
-function shade(group, castShadow = true) {
-  group.traverse(mesh => {
-    if (!mesh.isMesh) return
-    mesh.castShadow = castShadow
-    mesh.receiveShadow = true
+function shadows(group, cast = true) {
+  group.traverse(part => {
+    if (!part.isMesh) return
+    part.castShadow = cast
+    part.receiveShadow = true
   })
   return group
 }
 
-function produce(group, type, x, y, z, size = 1) {
-  const color = vegetables[type]
-  ball(group, color, [x, y, z], [size * .23, size * .22, size * (type === 0 ? .23 : .35)])
-  ball(group, '#4e8957', [x, y + size * .19, z - size * .08], [size * .09, size * .06, size * .12])
-}
-
-function soup(group, type, x, y, z) {
-  ball(group, cream, [x, y, z], [.33, .2, .31])
-  drum(group, vegetables[type], [x, y + .12, z], [.28, .038, .26])
-}
-
-function Kitchen({ active, ingredient, passed, cooking, ready, onStation }) {
-  const room = useMemo(() => {
-    const group = new THREE.Group()
-    block(group, wood, [0, -.24, 0], [10.4, .45, 5.1])
-    for (let x = 0; x < 10; x++) {
-      for (let z = 0; z < 5; z++) {
-        block(group, (x + z) % 2 ? '#f1d2b8' : '#fff0dc', [x - 4.5, 0, z - 2], [.99, .11, .99])
+function Stall() {
+  const stall = useMemo(() => {
+    const g = new THREE.Group()
+    wood(g, '#d5a180', [0, -.06, -2.1], [18, .15, 14])
+    for (let row = 0; row < 5; row++) {
+      for (let col = -6; col <= 6; col++) {
+        wood(g, (col + row) % 2 ? '#d6a283' : '#e0b492', [col * .8, .026, -row * .55 - .5], [.77, .045, .52], .012)
       }
     }
-    block(group, '#f1d8bc', [0, 1.25, -2.54], [10.4, 2.54, .24])
-    for (let col = 0; col < 17; col++) {
-      for (let row = 0; row < 3; row++) {
-        block(group, row % 2 ? '#e8b498' : '#f3c5a9', [col * .58 - 4.64, .45 + row * .31, -2.396], [.56, .29, .065])
+    wood(g, '#ebc9a2', [0, 1.55, -4.7], [12, 3.1, .3])
+    wood(g, '#b58a69', [0, .23, -4.49], [12, .46, .16])
+    wood(g, '#e5b991', [0, 2.76, -4.47], [12, .16, .18])
+    for (const x of [-3.45, 1.65, 4.15]) {
+      wood(g, '#a57355', [x, 1.72, -4.45], [1.16, 1.48, .21])
+      wood(g, '#7ca294', [x, 1.72, -4.31], [.97, 1.24, .13])
+      wood(g, cream, [x, 1.72, -4.2], [.07, 1.28, .1])
+      wood(g, cream, [x, 1.72, -4.2], [.99, .064, .1])
+    }
+    for (const x of [-2.28, 0, 2.28]) {
+      ball(g, '#a9674c', [x, .24, -3.91], [.32, .24, .32])
+      for (const [dx, y] of [[-.17, .52], [.19, .58], [0, .76]]) {
+        ball(g, '#729363', [x + dx, y, -3.91], [.19, .27, .18])
       }
     }
-    block(group, wood, [0, .17, -2.36], [10.4, .22, .16])
-    block(group, wood, [0, 2.48, -2.52], [10.55, .16, .34])
-    for (const x of [-3.5, 3.5]) {
-      block(group, '#d19771', [x, 1.84, -2.36], [1.55, 1, .17])
-      block(group, '#b8daca', [x, 1.84, -2.25], [1.31, .77, .08])
-      ball(group, '#e7eebd', [x + .34, 2.04, -2.195], [.135, .135, .025])
-      ball(group, '#82b59a', [x - .25, 1.65, -2.19], [.41, .125, .025])
-      ball(group, '#9ccb9f', [x + .25, 1.59, -2.185], [.39, .11, .025])
-      block(group, cream, [x, 1.84, -2.18], [.07, .79, .08])
-      block(group, cream, [x, 1.84, -2.18], [1.34, .07, .08])
-      block(group, cream, [x, 1.43, -2.14], [1.65, .09, .39])
+    for (let i = 0; i < 11; i++) {
+      wood(g, i % 2 ? cream : terracotta, [i * .49 - 2.45, 3.24, -.65], [.5, .14, 1.68])
+      wood(g, i % 2 ? cream : terracotta, [i * .49 - 2.45, 3.06, -1.43], [.49, .25, .12])
     }
-    block(group, wood, [0, 1.77, -2.15], [2.1, .09, .53])
-    for (const x of [-.62, 0, .62]) {
-      ball(group, '#a0bd93', [x, 1.94, -2.13], [.22, .23, .2])
-      ball(group, '#5e9b69', [x, 2.15, -2.13], [.24, .14, .2])
+    for (const x of [-2.62, 2.62]) {
+      wood(g, walnut, [x, 1.95, -.2], [.22, 2.62, .25])
+      drum(g, cream, [x * .79, 2.76, -.75], [.16, .21, .16])
     }
-    return shade(group, false)
+    wood(g, walnut, [0, .65, 1.15], [5.42, .6, 2.25], .1)
+    for (let i = 0; i < 5; i++) {
+      wood(g, i % 2 ? '#c08055' : '#cf9164', [0, .98, .28 + i * .44], [5.56, .15, .44], .034)
+    }
+    wood(g, '#edb785', [0, 1.065, .81], [1.38, .054, 1.02])
+    wood(g, mint, [0, 1.062, .06], [1.32, .058, .44])
+    return shadows(g, false)
   }, [])
+  return <primitive object={stall} />
+}
+
+function bowl(g, color, x, y, z, scale = 1) {
+  ball(g, color, [x, y, z], [.36 * scale, .19 * scale, .35 * scale])
+  drum(g, cream, [x, y + .11 * scale, z], [.355 * scale, .047 * scale, .345 * scale])
+  drum(g, '#cdb99a', [x, y + .14 * scale, z], [.30 * scale, .016 * scale, .29 * scale])
+}
+
+function grains(g, x, y, z, size = 1) {
+  ball(g, '#fff4d8', [x, y, z], [.29 * size, .13 * size, .27 * size])
+  for (let i = 0; i < 19; i++) {
+    const angle = i * 2.4
+    const r = Math.sqrt(i / 19) * .25 * size
+    ball(g, i % 3 ? '#fff8e5' : '#ebd8a9', [x + Math.cos(angle) * r, y + .125 * size - r * .31, z + Math.sin(angle) * r],
+      [.045 * size, .018 * size, .033 * size])
+  }
+}
+
+const targets = [[-.87, 1.1, 1.19], [.86, 1.1, 1.12], [0, 1.08, .55], [.45, 1.08, .21]]
+
+function Props({ guest, step, playing, onAction }) {
+  const stationary = useMemo(() => {
+    const g = new THREE.Group()
+    bowl(g, '#d98051', -.87, 1.21, 1.19, 1.24)
+    grains(g, -.87, 1.38, 1.19, 1.24)
+    bowl(g, mint, .86, 1.16, 1.12)
+    for (let i = 0; i < 20; i++) {
+      const angle = i * 2.4
+      const r = Math.sqrt(i / 20) * .245
+      ball(g, guest.color, [.86 + Math.cos(angle) * r, 1.325 + i % 3 * .022, 1.12 + Math.sin(angle) * r], [.053, .041, .051])
+    }
+    drum(g, '#6d534a', [1.48, 1.09, .44], [.24, .07, .24])
+    ball(g, '#dcaa51', [1.48, 1.15, .44], [.2, .107, .2])
+    ball(g, '#f1cf78', [1.48, 1.26, .44], [.052, .04, .052])
+    return shadows(g)
+  }, [guest])
+
+  const meal = useMemo(() => {
+    const g = new THREE.Group()
+    bowl(g, '#7f9fc1', 0, .16, 0, 1.10)
+    if (step > 0) grains(g, 0, .31, 0)
+    if (step > 1) {
+      for (let i = 0; i < 10; i++) {
+        const angle = i * 2.4
+        const r = Math.sqrt(i / 10) * .205
+        ball(g, guest.color, [Math.cos(angle) * r, .43 - r * .15, Math.sin(angle) * r], [.061, .041, .061])
+      }
+    }
+    return shadows(g)
+  }, [guest, step])
+
+  const plate = useRef()
+  const ring = useRef()
+  const target = targets[step]
+  useFrame(({ clock }, delta) => {
+    plate.current.position.z = THREE.MathUtils.damp(plate.current.position.z, step === 3 ? -.13 : .67, 7, delta)
+    if (ring.current) ring.current.material.opacity = .57 + .22 * Math.sin(clock.elapsedTime * 5)
+  })
 
   return <>
-    <primitive object={room} />
-    {[1, 2, 3, 4, 5].map(column => <Station key={column} column={column}
-      selected={active === column} ingredient={ingredient} passed={passed}
-      cooking={cooking} ready={ready} onStation={onStation} />)}
+    <primitive object={stationary} />
+    <group ref={plate} position={[0, 1.05, .67]}><primitive object={meal} /></group>
+    {step === 3 && <mesh position={[.45, 1.145, .21]} rotation={[Math.PI / 2, 0, .12]} castShadow>
+      <cylinderGeometry args={[.135, .135, .039, 28]} /><meshStandardMaterial color="#e5ac38" metalness={.28} roughness={.4} />
+    </mesh>}
+    {playing && <group position={target} onClick={event => { event.stopPropagation(); onAction() }}>
+      <mesh ref={ring} position={[0, .015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={step < 2 ? [.49, .54, 44] : [.37, .42, 44]} />
+        <meshBasicMaterial color="#fff1a4" transparent depthWrite={false} />
+      </mesh>
+      <mesh position={[0, .22, 0]}>
+        <boxGeometry args={[step < 2 ? .96 : .72, .53, .7]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
+    </group>}
   </>
 }
 
-function Station({ column, selected, ingredient, passed, cooking, ready, onStation }) {
-  const model = useMemo(() => {
-    const group = new THREE.Group()
-    const paint = [mint, mint, '#a48eb8', salmon, salmon][column - 1]
-    block(group, wood, [0, .13, 0], [1.46, .17, .85])
-    block(group, paint, [0, .51, 0], [1.62, .77, .92])
-    block(group, paint, [0, .51, .473], [1.38, .58, .11])
-    block(group, selected ? '#ffe0a0' : cream, [0, .94, 0], [1.75, .16, 1.06])
-    block(group, cream, [0, .65, .55], [.37, .075, .08])
-    if (column === 1) {
-      block(group, '#d39157', [0, 1.07, 0], [1.15, .13, .68])
-      for (const x of [-.52, .52]) block(group, wood, [x, 1.19, 0], [.08, .27, .72])
-      for (const x of [-.32, 0, .32]) produce(group, ingredient, x, 1.25, 0, .83)
-    }
-    if (column === 2) {
-      block(group, '#ce9864', [0, 1.055, 0], [1.03, .09, .7])
-      block(group, '#c6d8d4', [-.14, 1.12, 0], [.39, .055, .23], [0, -.2, 0])
-      block(group, wood, [.15, 1.12, .05], [.27, .08, .1], [0, -.2, 0])
-    }
-    if (column === 3) {
-      drum(group, '#fbe9cd', [0, 1.04, 0], [.41, .06, .36])
-      if (passed) produce(group, ingredient, 0, 1.19, 0, .74)
-    }
-    if (column === 4) {
-      block(group, '#69504b', [0, 1.055, 0], [1.03, .09, .76])
-      for (const x of [-.45, .45]) block(group, paint, [x, 1.32, 0], [.28, .12, .17])
-      drum(group, '#5e8e83', [0, 1.25, 0], [.39, .4, .35])
-      drum(group, ready ? vegetables[ingredient] : '#adc8b8', [0, 1.46, 0], [.34, .06, .3])
-    }
-    if (column === 5) {
-      for (const x of [-.64, .64]) block(group, wood, [x, 1.37, -.3], [.08, .79, .08])
-      for (let i = 0; i < 6; i++) block(group, i % 2 ? cream : salmon, [i * .235 - .59, 1.78, 0], [.235, .08, .84], [.23, 0, 0])
-      drum(group, '#fcf6e6', [0, 1.05, .1], [.34, .08, .3])
-    }
-    return shade(group)
-  }, [column, selected, ingredient, passed, ready])
-
-  return <group position={[xAt(column), 0, -1.15]} onClick={selected && !cooking ? onStation : undefined}>
-    <primitive object={model} />
-    {selected && <mesh position={[0, .066, .36]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[1.77, 1.62]} /><meshBasicMaterial color="#f9c871" transparent opacity={.56} />
-    </mesh>}
-    {column === 4 && cooking && <Steam />}
-  </group>
-}
-
-function Steam() {
-  const steam = useRef()
-  useFrame(({ clock }) => {
-    steam.current.children.forEach((puff, i) => {
-      const t = (clock.elapsedTime * .8 + i / 3) % 1
-      puff.position.set(Math.sin(t * 4 + i) * .19, 1.54 + t * .62, 0)
-      puff.scale.setScalar(.06 + t * .15)
-      puff.material.opacity = (1 - t) * .66
-    })
-  })
-  return <group ref={steam}>{[0, 1, 2].map(i => <mesh key={i}>
-    <sphereGeometry args={[1, 12, 8]} /><meshBasicMaterial color="#fff6dd" transparent depthWrite={false} />
-  </mesh>)}</group>
-}
-
-function ChefModel({ player, column, held, ingredient, reduced }) {
-  const chef = useRef()
-  const model = useMemo(() => {
-    const group = characterModel('Chef', { dress: player ? salmon : mint, skin: '#d8956d', hair: '#56372f' })
-    drum(group, cream, [0, 1.46, 0], [.28, .25, .27])
-    for (const x of [-.2, 0, .2]) ball(group, cream, [x, 1.66, 0], [.19, .18, .24])
-    ball(group, '#fff7e7', [0, .45, .25], [.22, .28, .06])
-    return shade(group)
-  }, [player])
-  const item = useMemo(() => {
-    const group = new THREE.Group()
-    if (held === 'soup') soup(group, ingredient, .48, .57, .44)
-    if (held === 'veg') produce(group, ingredient, .48, .57, .44, .9)
-    return group
-  }, [held, ingredient])
-  const target = xAt(column)
-  const start = useRef([target, 0, player ? 1.14 : .36])
+function Customer({ guest, served, thanks, reduced }) {
+  const face = useMemo(() => {
+    const model = characterModel(guest.name, { dress: guest.outfit, skin: guest.skin, hair: guest.hair, style: served === 1 ? 'bun' : 'short' })
+    return shadows(model)
+  }, [guest, served])
+  const actor = useRef()
+  const start = useRef(0)
   useFrame(({ clock }, delta) => {
-    const mesh = chef.current
-    const moving = Math.abs(mesh.position.x - target) > .035 && !reduced
-    mesh.position.x = moving ? THREE.MathUtils.damp(mesh.position.x, target, 9, delta) : target
-    mesh.position.y = moving ? Math.abs(Math.sin(clock.elapsedTime * 21)) * .15 : 0
-    mesh.rotation.z = moving ? Math.sin(clock.elapsedTime * 21) * .07 : 0
+    if (start.current < 0) start.current = clock.elapsedTime
+    const age = clock.elapsedTime - start.current
+    const actorMesh = actor.current
+    actorMesh.position.x = THREE.MathUtils.damp(actorMesh.position.x, 0, 5, delta)
+    actorMesh.position.y = reduced ? 0 : (thanks ? Math.abs(Math.sin(age * 13)) * Math.max(0, .22 - age * .17) : Math.sin(age * 2.8) * .017)
+    actorMesh.rotation.y = reduced ? 0 : Math.sin(age * 1.2) * .065
   })
-  return <group ref={chef} position={start.current} scale={.88}>
-    <primitive object={model} /><primitive object={item} />
-  </group>
+  useLayoutEffect(() => {
+    actor.current.position.x = served && !reduced ? (served % 2 ? -1.7 : 1.7) : 0
+  }, [served, reduced])
+  useLayoutEffect(() => { start.current = -1 }, [thanks, served])
+  return <group ref={actor} position={[0, 0, -.93]} scale={1.62}><primitive object={face} /></group>
 }
 
-function CameraFit() {
+function Hands({ step, served, reduced }) {
+  const rig = useRef()
+  const progress = useRef(1)
+  useLayoutEffect(() => { progress.current = step === 0 && served === 0 ? 1 : 0 }, [step, served])
+  const gloves = useMemo(() => {
+    const model = new THREE.Group()
+    wood(model, mint, [0, -.16, .28], [.23, .22, .57], .09)
+    ball(model, '#d8956d', [0, 0, 0], [.135, .105, .18])
+    ball(model, '#e5a57f', [-.105, .035, -.055], [.066, .072, .098])
+    return shadows(model)
+  }, [])
+  const left = useMemo(() => gloves.clone(), [gloves])
+  useFrame((_, delta) => {
+    progress.current = Math.min(1, progress.current + delta * 1.65)
+    const reach = reduced ? 0 : Math.sin(progress.current * Math.PI)
+    const x = [-.1, -.72, .74, .05][step]
+    rig.current.position.set(.6 + (x - .6) * reach, 1.36 + reach * .1, 2.40 - reach * (step === 3 ? 1.8 : 1.18))
+    rig.current.rotation.x = -reach * .42
+  })
+  return <>
+    <group position={[-.64, 1.35, 2.42]} rotation={[.13, -.2, -.17]}><primitive object={left} /></group>
+    <group ref={rig}><primitive object={gloves} /></group>
+  </>
+}
+
+function EyeLevel({ reduced }) {
   const { camera, size } = useThree()
-  const zoom = Math.min(size.width / 11.2, size.height / 6.55)
-  if (camera.zoom !== zoom) {
-    camera.zoom = zoom
+  useFrame(({ clock, pointer }) => {
+    const narrow = size.width < size.height
+    const drift = reduced ? 0 : Math.sin(clock.elapsedTime * .88) * .017
+    camera.position.set(drift + (reduced ? 0 : pointer.x * .045), 2.03 + drift, narrow ? 4.38 : 3.89)
+    camera.lookAt(0, 1.38, -.55)
+  })
+  useLayoutEffect(() => {
+    camera.fov = size.width < size.height ? 61 : 53
     camera.updateProjectionMatrix()
-  }
+  }, [camera, size.width, size.height])
   return null
 }
 
@@ -197,23 +217,21 @@ export class RestoSceneBoundary extends Component {
   render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
-export default function RestoScene({ active, ingredient, step, cooking, positions, fallback, onStation }) {
+export default function RestoScene({ guest, step, served, playing, onAction }) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  return <div className="resto-scene">
-    <Canvas shadows orthographic camera={{ position: [0, 10, 12], zoom: 45, near: .1, far: 60 }}
-      dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'low-power' }} fallback={fallback}>
-      <color attach="background" args={['#edbb9e']} />
-      <hemisphereLight args={['#fff7e7', '#ccafa1', 1.32]} />
-      <directionalLight castShadow position={[-3, 8, 4]} color="#fff1dc" intensity={2.1}
-        shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7}
-        shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.035} />
-      <CameraFit />
-      <Kitchen active={active} ingredient={ingredient} passed={step === 3} cooking={cooking && !reduced}
-        ready={step === 5 && !cooking} onStation={cooking ? undefined : onStation} />
-      <ChefModel player={0} column={positions[0]} ingredient={ingredient} reduced={reduced}
-        held={step === 1 || step === 2 ? 'veg' : null} />
-      <ChefModel player={1} column={positions[1]} ingredient={ingredient} reduced={reduced}
-        held={step === 4 ? 'veg' : step === 5 && !cooking ? 'soup' : null} />
+  return <div className="rice-scene" aria-hidden="true">
+    <Canvas shadows dpr={[1, 1.45]} camera={{ fov: 53, near: .05, far: 40 }}
+      gl={{ antialias: true, powerPreference: 'low-power' }} fallback={<div className="rice-fallback">🍚</div>}>
+      <color attach="background" args={['#e9c8a4']} />
+      <hemisphereLight args={['#fff6df', '#af7965', 1.55]} />
+      <directionalLight castShadow color="#fff0ce" intensity={2.1} position={[-4, 7, 3]}
+        shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6}
+        shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.025} />
+      <EyeLevel reduced={reduced} />
+      <Stall />
+      <Customer guest={guest} served={served} thanks={step === 3} reduced={reduced} />
+      <Props guest={guest} step={step} playing={playing} onAction={onAction} />
+      <Hands step={step} served={served} reduced={reduced} />
     </Canvas>
   </div>
 }
