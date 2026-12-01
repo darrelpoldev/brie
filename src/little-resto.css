@@ -114,3 +114,25 @@
   .rice-ticket { left: max(13px, env(safe-area-inset-left)); transform: none; }
   .rice-stall .rice-action { left: auto; right: max(16px, env(safe-area-inset-right)); transform: none; }
 }
+
+.rice-toppings {
+  position: absolute;
+  inset: auto 8px max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.rice-toppings button {
+  min-width: 57px;
+  min-height: 51px;
+  padding: 4px 6px;
+  border-radius: 13px;
+  background: #fff7e9;
+  box-shadow: 0 3px 0 #9f7153, 0 4px 12px #402b2550;
+  pointer-events: auto;
+  font-size: .75rem;
+}
+.rice-toppings button span { display: block; font-size: 1.35rem; }
+.rice-toppings button.rice-topping-hint { background: #fff0a9; outline: 3px solid #dd9b3c; }

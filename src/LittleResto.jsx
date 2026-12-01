@@ -2,11 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import RestoScene, { RestoSceneBoundary } from './RestoScene'
 import './little-resto.css'
 
-const customers = [
-  { name: 'Milo', topping: 'Corn', icon: '🌽', color: '#edba46', outfit: '#4d9583', hair: '#653d30', skin: '#c5845c' },
-  { name: 'Luna', topping: 'Peas', icon: '🫛', color: '#6aa253', outfit: '#b680a8', hair: '#37282a', skin: '#a96645' },
-  { name: 'Pip', topping: 'Carrots', icon: '🥕', color: '#e88648', outfit: '#759cc4', hair: '#a45b38', skin: '#eab58a' },
+const toppings = [
+  { name: 'Corn', icon: '🌽', color: '#edba46' },
+  { name: 'Peas', icon: '🫛', color: '#6aa253' },
+  { name: 'Carrots', icon: '🥕', color: '#e88648' },
+  { name: 'Egg', icon: '🥚', color: '#fff0c6' },
+  { name: 'Broccoli', icon: '🥦', color: '#38815a' },
 ]
+
+const customers = [
+  { name: 'Milo', outfit: '#4d9583', hair: '#653d30', skin: '#c5845c' },
+  { name: 'Luna', outfit: '#b680a8', hair: '#37282a', skin: '#a96645' },
+  { name: 'Pip', outfit: '#759cc4', hair: '#a45b38', skin: '#eab58a' },
+  { name: 'Olive', outfit: '#d58974', hair: '#4e2b25', skin: '#ae754c' },
+  { name: 'Kit', outfit: '#c3a267', hair: '#544131', skin: '#db9f70' },
+].map((customer, index) => ({ ...customer, topping: toppings[index] }))
 
 const actions = [
   { icon: '🍚', label: 'Scoop rice' },
@@ -20,10 +30,11 @@ export default function LittleResto({ onBack }) {
   const [step, setStep] = useState(0)
   const [started, setStarted] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [hint, setHint] = useState(false)
   const audio = useRef(null)
   const guest = customers[served % customers.length]
   const finished = served === customers.length
-  const action = step === 1 ? { icon: guest.icon, label: 'Add ' + guest.topping.toLowerCase() } : actions[step]
+  const action = actions[step]
 
   useEffect(() => () => { audio.current?.close() }, [])
 
@@ -53,8 +64,13 @@ export default function LittleResto({ onBack }) {
     }
   }
 
-  function act() {
+  function act(topping) {
     if (!started || finished) return
+    if (step === 1 && topping !== guest.topping) {
+      setHint(true)
+      return
+    }
+    setHint(false)
     sound(step)
     if (step === 3) {
       setServed(served + 1)
@@ -67,6 +83,7 @@ export default function LittleResto({ onBack }) {
   function reset() {
     setServed(0)
     setStep(0)
+    setHint(false)
     setStarted(true)
   }
 
@@ -75,7 +92,7 @@ export default function LittleResto({ onBack }) {
   return <main className="rice-stall">
     <div className="rice-stage">
       <RestoSceneBoundary fallback={<div className="rice-fallback" aria-hidden="true">🍚</div>}>
-        <RestoScene guest={guest} step={step} served={served} playing={playing} onAction={act} />
+        <RestoScene guest={guest} step={step} served={served} playing={playing} toppings={toppings} onAction={act} />
       </RestoSceneBoundary>
       <div className="rice-vignette" aria-hidden="true" />
       <header className="rice-hud">
@@ -88,16 +105,22 @@ export default function LittleResto({ onBack }) {
 
       {playing ? <>
         <section className="rice-ticket" aria-live="polite">
-          <span aria-hidden="true">{step === 3 ? '🪙' : guest.icon}</span>
-          <div><small>{guest.name}</small><strong>{step === 3 ? 'Thank you, chef!' : guest.topping + ' rice, please!'}</strong></div>
+          <span aria-hidden="true">{step === 3 ? '🪙' : guest.topping.icon}</span>
+          <div><small>{guest.name}</small><strong>{step === 3 ? 'Thank you, chef!' : hint ? 'Let’s find ' + guest.topping.name.toLowerCase() + '!' : guest.topping.name + ' rice, please!'}</strong></div>
         </section>
-        <button type="button" className="rice-action" onClick={act}>
+        {step === 1 ? <div className="rice-toppings" aria-label="Choose a topping">
+          {toppings.map(topping => <button key={topping.name} type="button"
+            className={hint && topping === guest.topping ? 'rice-topping-hint' : undefined}
+            onClick={() => act(topping)}>
+            <span aria-hidden="true">{topping.icon}</span>{topping.name}
+          </button>)}
+        </div> : <button type="button" className="rice-action" onClick={() => act()}>
           <span aria-hidden="true">{action.icon}</span>{action.label}
-        </button>
+        </button>}
       </> : <section className="rice-card">
         <span className="rice-card-art" aria-hidden="true">{finished ? '🪙' : '🍚'}</span>
         <h1>{finished ? 'Nice work, chef!' : 'Little Rice Stall'}</h1>
-        <p>{finished ? 'You served 3 bowls and earned 3 coins.' : 'Scoop, top, and sell rice from your own little stall.'}</p>
+        <p>{finished ? 'You served ' + served + ' bowls and earned ' + served + ' coins.' : 'Scoop, top, and sell rice from your own little stall.'}</p>
         <button type="button" onClick={reset}>{finished ? 'Play again' : 'Open the stall'}</button>
       </section>}
     </div>
