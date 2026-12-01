@@ -1,3 +1,4 @@
+import LittleResto from './LittleResto'
 import Bluey from './Bluey'
 import RoyalPoopBattle from './RoyalPoopBattle'
 import Playroom from './Playroom'
@@ -2355,6 +2356,7 @@ export default function App() {
   if (screen === 'bluey') return <Bluey onBack={() => setScreen('home')} />
 
   if (screen === 'royal-poop') return <RoyalPoopBattle onBack={() => setScreen('home')} />
+  if (screen === 'little-resto') return <LittleResto onBack={() => setScreen('home')} />
 
   if (screen === 'shapes') {
     return <ShapePlayground onBack={() => setScreen('home')} />

@@ -331,6 +331,16 @@ export function toyModel(kind) {
   switch (kind) {
     case 'home': return islandModel()
     case 'royal-poop': return poopModel()
+    case 'little-resto': {
+      const group = new THREE.Group()
+      ball(group, '#529a86', [0, -.14, 0], [.76, .48, .7])
+      drum(group, '#e9f2df', [0, .11, 0], [.76, .13, .7])
+      drum(group, '#ec8260', [0, .19, 0], [.64, .065, .59])
+      ball(group, '#65a561', [-.18, .23, .07], [.14, .045, .075])
+      ball(group, '#f9cf6e', [.22, .23, -.15], [.09, .05, .09])
+      block(group, '#ae784c', [.48, .43, -.24], [.1, .82, .12], [0, 0, -.52])
+      return group
+    }
     case 'shapes': return shapeModel('triangle', '#74c9ca')
     case 'patterns': return shapeModel('star', '#efb35f')
     case 'letters': return glyphModel('Aa', '#a17ad4')
