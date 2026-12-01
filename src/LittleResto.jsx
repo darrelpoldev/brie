@@ -85,7 +85,7 @@ export default function LittleResto({ onBack }) {
   </div>
 
   return <main className="resto">
-    <div className="resto-shell">
+    <div className={shift && !finished ? 'resto-shell resto-playing' : 'resto-shell'}>
       <header className="resto-header">
         <button type="button" onClick={onBack}>← Playroom</button>
         <h1>Little Resto</h1>
@@ -115,7 +115,6 @@ export default function LittleResto({ onBack }) {
             {endAt && <span>{timeLeft}s left</span>}</div>
         </section>
         <section className="resto-kitchen" aria-label="Kitchen stations">
-          <div className="resto-awning" aria-hidden="true" />
           <RestoSceneBoundary fallback={floor}>
             <RestoScene active={activeColumn} ingredient={shift.orders[order]} step={step}
               cooking={Boolean(readyAt)} positions={positions.map(path => path[step])}

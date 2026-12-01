@@ -148,3 +148,67 @@
   .resto-order { margin-bottom: 8px; }
   .resto-stations small { font-size: .67rem; }
 }
+
+.resto {
+  background: radial-gradient(ellipse at 50% -12%, #fffaf0 10%, #f4e1cc 72%);
+}
+.resto-kitchen {
+  border: 2px solid #fff8ec;
+  border-radius: 22px;
+  background: #f7e3cb;
+  box-shadow: 0 8px 22px #74412b24;
+}
+.resto-stations {
+  background: #fff4e3;
+  padding: 6px;
+  gap: 5px;
+}
+.resto-stations button,
+.resto-stations button:nth-child(n+3) {
+  background: #f1dfcc;
+  box-shadow: none;
+}
+.resto-stations button.resto-lit {
+  background: #ffecb3;
+  border-color: #d29243;
+  box-shadow: inset 0 0 0 2px #fff4cd;
+}
+.resto-order { box-shadow: 0 3px 12px #74412b14; }
+.resto-controls button { border-width: 1px; }
+.resto-controls button:disabled { opacity: .52; }
+
+@media (orientation: landscape) and (min-width: 570px) {
+  .resto { padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
+  .resto-playing {
+    width: min(100%, 1160px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(145px, 24vw, 250px);
+    grid-template-rows: auto auto auto 1fr;
+    align-items: start;
+    gap: 8px 14px;
+  }
+  .resto-playing .resto-header { grid-column: 1 / -1; margin: 0; }
+  .resto-playing h1 { font-size: clamp(1.1rem, 4.8dvh, 2rem); }
+  .resto-kitchen { grid-column: 1; grid-row: 2 / 5; }
+  .resto-scene { height: clamp(152px, calc(100dvh - 115px), 610px); }
+  .resto-order { grid-column: 2; grid-row: 2; margin: 0; flex-wrap: wrap; gap: 5px; padding: 8px; }
+  .resto-order h2 { font-size: clamp(.95rem, 4dvh, 1.55rem); line-height: 1.07; }
+  .resto-dish { font-size: clamp(1.1rem, 6dvh, 2rem); }
+  .resto-score { flex-basis: 100%; text-align: left; }
+  .resto-score span { display: inline; margin: 0 0 0 6px; }
+  .resto-cue { grid-column: 2; grid-row: 3; padding: 2px 1px; font-size: clamp(.84rem, 3.8dvh, 1.08rem); }
+  .resto-controls { grid-column: 2; grid-row: 4; grid-template-columns: 1fr; gap: 6px; }
+  .resto-controls button {
+    min-height: 44px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    padding: 6px 8px;
+  }
+  .resto-controls strong { font-size: 1rem; }
+  .resto-controls kbd { grid-column: 1 / -1; }
+  .resto-stations button { min-height: 43px; }
+  .resto-stations button > span { font-size: 1.1rem; }
+  .resto-stations small { font-size: .72rem; }
+  .resto-menu { padding-block: clamp(16px, 5dvh, 58px); }
+}
