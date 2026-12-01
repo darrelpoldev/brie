@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from 'react'
+import RestoScene, { RestoSceneBoundary } from './RestoScene'
 import './little-resto.css'
 
 const menu = [
@@ -77,6 +78,11 @@ export default function LittleResto({ onBack }) {
 
   const positions = [[1, 1, 2, 3, 3, 3], [5, 5, 5, 4, 3, readyAt ? 4 : 5]]
   const activeColumn = readyAt ? 4 : next.column
+  const act = () => dispatch({ type: 'action', step, now: performance.now() })
+  const floor = <div className="resto-floor" aria-hidden="true">
+    <Chef player={0} column={positions[0][step]} carrying={step === 1 || step === 2 ? dish?.icon : null} />
+    <Chef player={1} column={positions[1][step]} carrying={step === 4 ? dish?.icon : step === 5 && !readyAt ? dish?.dish : null} />
+  </div>
 
   return <main className="resto">
     <div className="resto-shell">
@@ -110,6 +116,11 @@ export default function LittleResto({ onBack }) {
         </section>
         <section className="resto-kitchen" aria-label="Kitchen stations">
           <div className="resto-awning" aria-hidden="true" />
+          <RestoSceneBoundary fallback={floor}>
+            <RestoScene active={activeColumn} ingredient={shift.orders[order]} step={step}
+              cooking={Boolean(readyAt)} positions={positions.map(path => path[step])}
+              onStation={act} fallback={floor} />
+          </RestoSceneBoundary>
           <div className="resto-stations">
             {[0, 1, 2, 4, 5].map(index => {
               const station = steps[index]
@@ -117,15 +128,11 @@ export default function LittleResto({ onBack }) {
               const icon = index === 0 ? dish.icon : index === 2 && step === 3 ? dish.icon : station.icon
               return <button type="button" key={station.station} disabled={!lit || Boolean(readyAt)}
                 className={lit ? 'resto-lit' : ''}
-                onClick={() => dispatch({ type: 'action', step, now: performance.now() })}>
+                onClick={act}>
                 <span aria-hidden="true">{index === 4 && readyAt ? '♨️' : icon}</span>
                 <small>{station.station}</small>
               </button>
             })}
-          </div>
-          <div className="resto-floor" aria-hidden="true">
-            <Chef player={0} column={positions[0][step]} carrying={step === 1 || step === 2 ? dish.icon : null} />
-            <Chef player={1} column={positions[1][step]} carrying={step === 4 ? dish.icon : step === 5 && !readyAt ? dish.dish : null} />
           </div>
         </section>
         <div className="resto-cue" aria-live="polite">
@@ -135,7 +142,7 @@ export default function LittleResto({ onBack }) {
         <div className="resto-controls">
           {['Prep chef', 'Cook chef'].map((role, player) => <button type="button" key={role}
             disabled={next.chef !== player || Boolean(readyAt)}
-            onClick={() => dispatch({ type: 'action', step, now: performance.now() })}>
+            onClick={act}>
             <span>{role}</span><strong>{next.chef === player ? readyAt ? 'Cooking…' : next.label : 'Wait'}</strong>
             <kbd>{player === 0 ? 'F' : 'J'}</kbd>
           </button>)}

@@ -131,3 +131,20 @@
 
 @media (pointer: coarse) { .resto-controls kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) { .resto-chef { transition: none; } }
+
+.resto-shell { width: min(100%, 850px); }
+.resto-scene { height: clamp(216px, 58vw, 448px); background: #edbb9e; }
+.resto-scene:has(.resto-floor) { height: auto; }
+.resto-kitchen { border: 3px solid #ad7158; }
+.resto-stations { background: #aa6e55; padding: 6px 5px 8px; }
+.resto-stations button { min-height: 53px; padding: 3px 2px; }
+.resto-stations button > span { font-size: clamp(1.1rem, 4.5vw, 1.6rem); }
+.resto-controls button { min-height: 66px; }
+.resto-controls button:not(:disabled) { box-shadow: 0 3px 0 #82543b55; }
+.resto-controls button:active:not(:disabled) { transform: translateY(2px); }
+@media (max-width: 480px) {
+  .resto { padding: 9px 8px 14px; }
+  .resto-header { margin-bottom: 8px; }
+  .resto-order { margin-bottom: 8px; }
+  .resto-stations small { font-size: .67rem; }
+}
